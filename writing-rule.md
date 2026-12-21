@@ -22,7 +22,9 @@ instruction from the author in the current session overrides anything here.
 
 ## 2. Voice and tone
 
-- **Blunt, concise, kind, delightful. American English.**
+- **Blunt, concise, kind, delightful.**
+- **Use American English** in text, captions, and figure labels: "color", "behavior", "gray", "analyze",
+  "modeling", "labeled", "center" (not "colour", "behaviour", "grey", "analyse", "modelling", "labelled", "centre").
 - **No cocky, cheesy, or salesy phrasing.** No punchy one-line closers.
 - **Don't undersell either.** If the work fixes a problem, say so: "To fix this, we built a new baseline."
 - **Never frame the work as unoriginal** ("None of this is new on its own"). To place it in context, name the
@@ -135,6 +137,7 @@ instruction from the author in the current session overrides anything here.
 
 - [ ] No placeholders. Search for `XX`, `[RESULT`, `[UPDATE`, `TODO`, `TBD`, and stray bracketed notes. Ask the
       author to resolve each one; never publish with a placeholder.
+- [ ] American spelling throughout text, captions, and figure labels.
 - [ ] Date set as the author specifies (front matter `date:`).
 - [ ] Every citation resolves; every external link returns HTTP 200.
 - [ ] `quarto render posts/<slug>/index.qmd` runs with no warnings, and all `#figure-N` / `#table-N` anchors exist
