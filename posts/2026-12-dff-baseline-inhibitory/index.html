@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Jinho Kim">
+<meta name="dcterms.date" content="2026-12-20">
+<meta name="description" content="A robust tri-exponential baseline with asymmetric, noise-scaled weights, and noise-calibrated selection of the weighting cutoffs, for neurons that rarely sit at baseline.">
+
+<title>A dF/F baseline that ignores sustained activity in inhibitory neurons – Jinho Kim</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-af606dd1ed34d7e34c053f9892d53158.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+</head>
+
+<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Jinho Kim</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/jkim0731/"> <i class="bi bi-github" role="img" aria-label="GitHub">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://www.linkedin.com/in/jinho-kim-548a447/"> <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://x.com/jkimkj"> <i class="bi bi-twitter-x" role="img" aria-label="X (Twitter)">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://scholar.google.com/citations?user=IcxEW8YAAAAJ&amp;hl=en"> <i class="bi bi-mortarboard-fill" role="img" aria-label="Google Scholar">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#s1" id="toc-s1" class="nav-link active" data-scroll-target="#s1">1. The problem</a></li>
+  <li><a href="#s2" id="toc-s2" class="nav-link" data-scroll-target="#s2">2. A model for bleaching and drift</a></li>
+  <li><a href="#s3" id="toc-s3" class="nav-link" data-scroll-target="#s3">3. Finding the lower envelope</a></li>
+  <li><a href="#s4" id="toc-s4" class="nav-link" data-scroll-target="#s4">4. Letting the noise pick the cutoffs</a></li>
+  <li><a href="#s5" id="toc-s5" class="nav-link" data-scroll-target="#s5">5. Keeping the fit stable</a></li>
+  <li><a href="#s6" id="toc-s6" class="nav-link" data-scroll-target="#s6">6. Testing on different datasets</a></li>
+  <li><a href="#s7" id="toc-s7" class="nav-link" data-scroll-target="#s7">7. Does it matter downstream?</a></li>
+  <li><a href="#s8" id="toc-s8" class="nav-link" data-scroll-target="#s8">8. Visual QC</a></li>
+  <li><a href="#s9" id="toc-s9" class="nav-link" data-scroll-target="#s9">9. Miscellaneous notes</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary">Summary</a></li>
+  <li><a href="#resources" id="toc-resources" class="nav-link" data-scroll-target="#resources">Resources</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">A dF/F baseline that ignores sustained activity in inhibitory neurons</h1>
+  <div class="quarto-categories">
+    <div class="quarto-category">two-photon imaging</div>
+    <div class="quarto-category">dF/F</div>
+    <div class="quarto-category">signal processing</div>
+    <div class="quarto-category">methods</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    A robust tri-exponential baseline with asymmetric, noise-scaled weights, and noise-calibrated selection of the weighting cutoffs, for neurons that rarely sit at baseline.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Jinho Kim </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 20, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>Contributors</strong></p>
+<ul>
+<li><strong>Johannes Friedrich</strong> — Tri-exponential baseline model with the asymmetric Tukey’s biweight fit.</li>
+<li><strong>Vergil Haynes</strong> — Early exploration.</li>
+<li><strong>Jérôme Lecoq</strong> — Discussion and feedback.</li>
+<li><strong>Sean McCulloch</strong> — Code refactoring.</li>
+<li><strong>Kaspar Podgorski</strong> — Discussion and feedback.</li>
+<li><strong>Peter Rupprecht</strong> — Hippocampal interneuron dataset; discussion and feedback.</li>
+</ul>
+<p>Many inhibitory neurons rarely sit at baseline. In our pan-inhibitory recordings in mouse VISp, the fluorescence of many cells rises and stays up for tens of seconds to minutes. In some cells this tracks running, in others the stimulus context, and in others neither. Standard dF/F calculation, a rolling-window percentile, follows these elevations and removes much of them.</p>
+<p>To fix this, we built a new baseline. It models bleaching and drift as a smooth curve and fits it to the bottom of each trace, so sustained activity stays in the dF/F. I’ll also cover where this matters downstream (and where it doesn’t), and the visual QC that shaped it.</p>
+<hr>
+<section id="s1" class="level2">
+<h2 class="anchored" data-anchor-id="s1">1. The problem</h2>
+<p><a href="#figure-1">Figure 1</a> shows the problem. Among inhibitory VISp neurons (<em>Slc32a1-Cre;TIT2L-GCaMP8s</em>), some cells ramp up during running bouts, others change their level between epochs, and about a third show little or negative correlation with running. Each session ends with a 5-minute gray screen followed by a 5-minute movie, and you can see these effects in the raw heatmap.</p>
+<div id="figure-1" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig01_sustained_activity.png" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 1.</strong> One session of inhibitory VISp neurons (<em>Slc32a1-Cre;TIT2L-GCaMP8s</em>; 291 ROIs). <em>(A)</em> Raw fluorescence (z-scored), rolling-window dF/F (our previous pipeline, about a 3-minute window), and tri-exponential dF/F, with cells sorted by the correlation of raw F with running speed. Strips at right show each cell’s correlation with running. Black arrows mark sustained running around 27 min: the elevated band in raw F is mostly removed by the rolling window and kept by the tri-exponential baseline. <em>(B)</em> The top cell in A (arrowheads). The rolling-window baseline (orange) rides up with the sustained activity, and its dF/F follows running less (r = 0.24) than the tri-exponential dF/F (blue, r = 0.42). <em>(C)</em> The shaded stretch in B. When the mouse stops, F briefly dips below the tri-exponential baseline; we can’t tell whether that is real suppression or a baseline set slightly high. Correlations exclude the first 5 minutes.</figcaption>
+</figure>
+</div>
+<p><strong>Why inhibitory neurons?</strong> Many cortical inhibitory neurons, fast-spiking cells especially, fire at much higher rates than pyramidal neurons in awake mice <span class="citation" data-cites="gentet2010"><a href="#ref-gentet2010" role="doc-biblioref">[1]</a></span>. Many also change their activity with locomotion, arousal, and visual context over seconds to minutes, with a sign and size that depend on cell type and context <span class="citation" data-cites="pakan2016 dipoppa2018"><a href="#ref-pakan2016" role="doc-biblioref">[2]</a>, <a href="#ref-dipoppa2018" role="doc-biblioref">[3]</a></span>. Even the latest calcium indicators, such as jGCaMP8s <span class="citation" data-cites="zhang2023"><a href="#ref-zhang2023" role="doc-biblioref">[4]</a></span>, decay over hundreds of milliseconds, and an indicator fast enough to resolve each spike would need a higher frame rate, at the cost of fewer neurons per session or lower SNR. At interneuron firing rates, transients therefore sum into plateaus, and the fluorescence of these cells spends long stretches above its floor.</p>
+<p><strong>Why the usual baselines fall short.</strong> Common dF/F baselines (a sliding-window percentile, median, or maximin filter) assume a cell sits near baseline for much of each window. That mostly holds for sparsely firing pyramidal neurons. Large pipelines apply the same filter to every cell type: the Allen Brain Observatory, for example, uses one 180-s median filter for all Cre lines, including <em>Sst</em> and <em>Vip</em> <span class="citation" data-cites="devries2020"><a href="#ref-devries2020" role="doc-biblioref">[5]</a></span>. A short window can erase real slow signals in interneurons <span class="citation" data-cites="rupprecht2025"><a href="#ref-rupprecht2025" role="doc-biblioref">[6]</a></span>, and processing pipelines in general are built around sparse, positive transients <span class="citation" data-cites="vanwalleghem2021"><a href="#ref-vanwalleghem2021" role="doc-biblioref">[7]</a></span>. Some studies of interneuron state modulation used a single fixed baseline per neuron instead <span class="citation" data-cites="pakan2016 dipoppa2018"><a href="#ref-pakan2016" role="doc-biblioref">[2]</a>, <a href="#ref-dipoppa2018" role="doc-biblioref">[3]</a></span>. That keeps the sustained activity, but over a 60–70-minute session it can’t follow bleaching or drift.</p>
+<p>We wanted both: follow bleaching and drift, and ignore sustained activity. <strong>Importantly, we are not trying to recover a firing-rate baseline</strong>; calcium imaging can’t tell you that. We want the lower envelope of the trace, assuming its main drivers are fast initial bleaching and slow drift. The baseline should not care what causes the sustained activity.</p>
+</section>
+<section id="s2" class="level2">
+<h2 class="anchored" data-anchor-id="s2">2. A model for bleaching and drift</h2>
+<p>The baseline is a constant plus three exponential terms: fast bleaching, slow bleaching, and a slow “brightening” term that lets the baseline rise (<a href="#figure-2">Figure 2</a>):</p>
+<p><span class="math display">\[
+F_0(t) = b_\infty + b_\text{slow}\,e^{-t/\tau_\text{slow}} + b_\text{fast}\,e^{-t/\tau_\text{fast}} - b_\text{bright}\,e^{-t/\tau_\text{bright}}
+\]</span></p>
+<p>Bi-exponential bleaching fits are common in fiber photometry <span class="citation" data-cites="simpson2024"><a href="#ref-simpson2024" role="doc-biblioref">[8]</a></span>. This tri-exponential version comes from fiber-photometry processing at AIND (<a href="https://github.com/AllenNeuralDynamics/aind-fip-dff"><code>aind-fip-dff</code></a>).</p>
+<p>The same parts map well onto two-photon recordings. Fluorescence falls fastest in the first minutes of continuous imaging (bleaching plus start-up transients), then more slowly over the hour. On top of that, slow drift can go either way. Much of the cell-to-cell difference in drift comes from the focal plane moving along z <span class="citation" data-cites="griffiths2020"><a href="#ref-griffiths2020" role="doc-biblioref">[9]</a></span>. In our sessions with at least 5 µm of measured z-drift, the drift predicted from each ROI’s z-stack profile matched which ROIs got brighter or dimmer (median within-plane Spearman r = 0.82, 30 sessions). The same z-drift affects each ROI differently, depending on the cell’s shape, where it sits relative to the focal plane, and which way the plane drifts.</p>
+<div id="figure-2" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig02_triexp_components.png" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 2.</strong> Tri-exponential fit for one ROI. <em>(A)</em> Fluorescence (gray), the fitted baseline (blue), and its constant term (dashed). <em>(B)</em> The other three terms. Here the brightening term lets the baseline turn upward after the initial bleaching.</figcaption>
+</figure>
+</div>
+<p>One caveat: if a neuron starts with high activity, its fluorescence coming down to baseline is impossible to tell apart from bleaching. We recommend 1–2 minutes of imaging before the session starts.</p>
+</section>
+<section id="s3" class="level2">
+<h2 class="anchored" data-anchor-id="s3">3. Finding the lower envelope</h2>
+<p>We want frames well above the baseline to be ignored, and frames near or below it to count. First, we estimate each ROI’s noise level (σ) from the fast jitter of the trace. Then, starting from an ordinary least-squares fit, we fit the model with a robust loss built on an <strong>asymmetric</strong> Tukey biweight (<a href="#figure-3">Figure 3</a>). Each frame’s weight depends on its distance from the current baseline, in units of σ, and drops to zero at a cutoff. The cutoff is tight above the baseline (c<sub>+</sub> = 2–3σ) and looser below it (c<sub>−</sub> = 3–5σ). So sustained activity a few σ above the baseline stops pulling the fit up, while noise dips below it still count.</p>
+<div id="figure-3" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig03a_tukey_weights.png" class="img-fluid figure-img" style="width:60%"></p>
+<p><img src="figures/fig03b_fit_progression.gif" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 3.</strong> <em>(A)</em> Weight of each frame by its residual to the current baseline, in units of σ, for the five cutoff pairs. The weight drops to zero at c<sub>+</sub> above the baseline and at c<sub>−</sub> below it. The textbook symmetric Tukey (cutoff 4.685) is shown for reference. <em>(B)</em> Fitting one ROI, starting from the least-squares fit (dashed). Each frame of the animation is one optimizer step; dots are frames shaded by their weight, and the dotted line marks the +2σ cutoff. The fit first overshoots, then settles under the activity.</figcaption>
+</figure>
+</div>
+<p>Asymmetric fitting like this is common wherever a smooth background sits under one-sided signals, such as continuum fitting of astronomical spectra and baseline correction in spectroscopy <span class="citation" data-cites="mazet2005"><a href="#ref-mazet2005" role="doc-biblioref">[10]</a></span>. Here we pair it with a physical model of bleaching and drift, cutoffs scaled by each ROI’s own noise, and a per-ROI choice of cutoffs (next section).</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Details: noise estimate and optimization
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li>σ is the robust spread (MAD) of the trace after subtracting a ~3-second running median. It is estimated once and held fixed. Textbook robust regression re-estimates the scale from the residuals as it goes, but with sustained activity most of the residual spread is signal. Fixing σ keeps the cutoffs in units of noise.</li>
+<li>With σ fixed, the robust loss is minimized directly (L-BFGS-B). The outer loop runs at most 5 rounds. In the example in <a href="#figure-3">Figure 3</a>B it took 2, and nearly all of the change happened in the first; the animation shows the optimizer steps within those rounds.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="s4" class="level2">
+<h2 class="anchored" data-anchor-id="s4">4. Letting the noise pick the cutoffs</h2>
+<p>The cutoffs matter, and no single pair worked for all ROIs (<a href="#figure-4">Figure 4</a>A). So we fit five pairs and pick one per ROI.</p>
+<p>The rule rests on one assumption: <strong>if the baseline is right, the frames below it are just noise.</strong> For Gaussian noise, their median distance below the baseline should be 0.674σ. A larger value means activity is leaking below a baseline that sits too high; a smaller value means the baseline sits too low. For each ROI, we keep the pair closest to 0.674σ (<a href="#figure-4">Figure 4</a>B–C). Using negative values to estimate calcium-imaging noise has precedent <span class="citation" data-cites="romano2017"><a href="#ref-romano2017" role="doc-biblioref">[11]</a></span>.</p>
+<div id="figure-4" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig04_cutoff_selection.png" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 4.</strong> Picking the cutoff pair from the noise. <em>(A)</em> One ROI and the baselines from the five pairs, which differ by up to 7.7σ. <em>(B)</em> How far the frames below the baseline fall, for the winner and for (3,4). Below the winner they follow the half-normal expected from noise alone (median 0.67σ); below (3,4), activity leaks in (median 1.69σ). <em>(C)</em> Median negative residual divided by 0.674σ; (2,5) is closest to 1 and wins.</figcaption>
+</figure>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Details: which pairs win, why the rule works, and its limits
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Across 6,333 ROIs, (2,3) won 37% of the time, (2,5) 28%, (2,4) 18%, (3,5) 15%, and (3,4) 2% (<a href="#figure-5">Figure 5</a>). The winners follow trace properties (<a href="#figure-6">Figure 6</a>). The strongly asymmetric (2,5) tends to win for ROIs with more sustained activity and lower skewness, where ignoring the high side matters most; this held in all four mice. The (3,x) pairs won more often for lower-SNR ROIs, though clearly in only two of the four mice.</p>
+<div id="figure-5" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig05_winner_distribution.png" class="img-fluid figure-img" style="width:85.0%"></p>
+<figcaption><strong>Figure 5.</strong> How often each cutoff pair wins. Bars show the share across 6,333 screened ROIs (16 sessions, 4 mice); open circles show each mouse.</figcaption>
+</figure>
+</div>
+<div id="figure-6" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig06_winner_traits.png" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 6.</strong> Trace properties of the ROIs each pair wins. Sustained activity and bleaching compare two rolling-window baselines and are independent of the tri-exponential fit: the previous pipeline’s rolling baseline (about 3 minutes) minus a 30-minute rolling baseline, divided by its standard deviation, averaged after the first 10 minutes (sustained activity) or over the first 5 minutes (bleaching). Dots are medians, bars are interquartile ranges.</figcaption>
+</figure>
+</div>
+<ul>
+<li>On pure noise, every pair puts the baseline a little below the center of the noise, because the tight upper cutoff down-weights the upper half of the noise: by about 0.1σ for (3,4) and about 0.35σ for (2,5). With activity, the pairs pull apart, by several σ in some ROIs (<a href="#figure-4">Figure 4</a>A). The rule picks the pair whose downward bias best cancels the upward pull of the activity. This also explains the (3,x) pairs at low SNR: with little activity to cancel, the smallest bias fits best.</li>
+<li>We started with 8 pairs and kept 5: (2,3), (2,4), (2,5), (3,4), and (3,5). When a symmetric pair won, an asymmetric runner-up looked just as good by eye, and (4,5) only won on ROIs that were bad anyway.</li>
+<li>The rule separates fits that are several σ apart, but not offsets much smaller than σ. Shot noise grows with brightness, so one σ per ROI overstates the noise in quiet stretches of cells that are elevated much of the session; that nudges their baseline up by a fraction of σ (sustained dF/F comes out slightly low). Correlated noise does the opposite. And a cell that is elevated for nearly the whole session leaves no clean baseline to find.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="s5" class="level2">
+<h2 class="anchored" data-anchor-id="s5">5. Keeping the fit stable</h2>
+<p>With seven parameters, the fit can occasionally go wrong. Early on, up to ~2% of fits per cutoff pair were degenerate: for example, a baseline below zero for the whole session, or a sharp dip in the first minutes that the data don’t support (<a href="#figure-7">Figure 7</a>). Limits on each parameter, scaled to each trace’s range and the session length, fixed most of them. The rare remaining cases are refit with relaxed settings. In the full run, 17 of 35,379 ROIs (0.05%) still had no valid fit, most of them from one mouse.</p>
+<div id="figure-7" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig07_degenerate_fit.png" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 7.</strong> Two degenerate fits from early runs (dashed) and the same ROIs refit with the final parameter limits (blue), both with the (2,3) pair. <em>(A)</em> The baseline sat below zero all session. <em>(B)</em> A large fast-bleaching term cancelled by a large, short brightening term made the baseline dip in the first minute, with no data to support it.</figcaption>
+</figure>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Details: parameter bounds, filters, and rescue passes
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>Bounds.</strong> Two mattered most: capping the brightening amplitude at the trace’s robust peak-to-peak range, and keeping its time constant at least a quarter of the session. Capping the fast-bleaching amplitude at the peak-to-peak range of the first 5 minutes, and keeping its time constant above 30 s, stopped the fast-bleaching/brightening tug-of-war.</p>
+<div id="table-1">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>b<sub>∞</sub></th>
+<th>b<sub>slow</sub></th>
+<th>b<sub>fast</sub></th>
+<th>b<sub>bright</sub></th>
+<th>τ<sub>slow</sub></th>
+<th>τ<sub>fast</sub></th>
+<th>τ<sub>bright</sub></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Initial</strong></td>
+<td>mean of last 1,000 frames (~90 s)</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>T/2</td>
+<td>60 s</td>
+<td>T/2</td>
+</tr>
+<tr class="even">
+<td><strong>Bounds</strong></td>
+<td>(P<sub>1</sub>(F), –)</td>
+<td>(0, 2·ptp(F))</td>
+<td>(0, ptp(F[:300 s]))</td>
+<td>(0, ptp(F))</td>
+<td>(max(600 s, T/4), 5T)</td>
+<td>(30 s, 300 s)</td>
+<td>(max(600 s, T/4), 5T)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Table 1.</strong> Initial values and bounds. F: neuropil-corrected fluorescence; T: session length; P<sub>1</sub>: 1st percentile; ptp: robust peak-to-peak (99th − 1st percentile).</p>
+</div>
+<p><strong>Filters.</strong> Before a winner is chosen, fits are dropped if the baseline goes below 1, dips below the data at the start of the session, or has 10 or fewer frames below it.</p>
+<p><strong>Rescue passes.</strong> If no pair survives, or the winner sits under almost all of the data, the ROI is refit with a relaxed σ, then with the brightening amplitude capped from the previous fit (<a href="#figure-8">Figure 8</a>).</p>
+<div id="figure-8" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig08_workflow.png" class="img-fluid figure-img" style="width:75.0%"></p>
+<figcaption><strong>Figure 8.</strong> Fitting workflow for one ROI. At each <em>select</em> step, the filters above are applied, and the remaining pair whose median negative residual is closest to 0.674σ wins. A Pass 1 winner with fewer than 5% of frames below it also goes to Pass 2.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="s6" class="level2">
+<h2 class="anchored" data-anchor-id="s6">6. Testing on different datasets</h2>
+<p>I tuned the protocol and screened it by eye on 7,061 VISp ROIs from 16 sessions in 4 <em>Slc32a1-Cre;TIT2L-GCaMP8s</em> mice, across passive gratings, active gratings, and active natural-image sessions with or without rewards. After excluding 725 ROIs flagged for ROI quality (not fit quality) and a few fit errors, 6,333 remained.</p>
+<p>We also looked at data it wasn’t tuned on (<a href="#figure-9">Figure 9</a>):</p>
+<ul>
+<li><strong>Pan-neuronal soma-targeting GCaMP8s</strong> (<em>SNAP25-Cre;TIT2L-RiboL1-GCaMP8s</em>, on doxycycline until weaning, which keeps tTA2-driven expression off during development). Most of these cells are excitatory, so this is the first check on whether the method carries over beyond inhibitory neurons.</li>
+<li><strong>Hippocampal interneurons</strong> (7.5 Hz, 4 planes; 1,838 ROIs, 14 sessions, 4 mice), shared by Peter Rupprecht: a different lab, rig, and frame rate. These were recorded in ~145-s segments separated by short breaks, and behavior in the data we received is paw movement rather than running speed. One tri-exponential fit across all segments worked. It kept more of the correlation with paw movement than a 60-s rolling percentile (median r = 0.24 vs 0.20; raw F 0.27, but raw F keeps the bleaching). The breaks are still visible in the trace, and in one session a step at a break looks like a focus change, which a smooth model can’t capture.</li>
+</ul>
+<div id="figure-9" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig09_datasets.png" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 9.</strong> One example ROI from each dataset, with the rolling-window baseline (orange) and the tri-exponential baseline (blue). <em>(A)</em> Inhibitory VISp neuron, with running speed. Correlation with running: 0.40 for rolling-window dF/F, 0.49 for tri-exponential dF/F. <em>(B)</em> Pan-neuronal VISp neuron. Where activity is sparse, the two baselines agree. Behavior was not available for this session. <em>(C)</em> Hippocampal interneuron, with paw movement; dotted lines mark breaks between recording segments. Correlation with paw movement: 0.49 vs 0.59. The rolling window is our previous pipeline’s (about 3 minutes) in A and B, and a 60-s, 8th-percentile filter in C. Examples were picked from the 10% of ROIs most correlated with behavior (A, C) or with the largest difference between baselines (B), near the middle of that group.</figcaption>
+</figure>
+</div>
+<p>These checks are visual, on example traces, apart from the paw-movement correlation. A synthetic benchmark with known baselines is the next step (<a href="#s9">Section 9</a>).</p>
+</section>
+<section id="s7" class="level2">
+<h2 class="anchored" data-anchor-id="s7">7. Does it matter downstream?</h2>
+<p>It depends on the analysis.</p>
+<p><strong>Event-locked, trial-averaged responses: barely.</strong> The proportion of visually responsive cells and OSI/DSI were similar with both baselines (<a href="#figure-10">Figure 10</a>A). These measures subtract a pre-stimulus baseline and are insensitive to a constant scale factor. They aren’t immune, though. F<sub>0</sub> divides as well as subtracts, so a rolling F<sub>0</sub> that rises during running shrinks responses during running. Pre-stimulus subtraction removes the offset but not that gain, and the gain depends on behavioral state. Comparing response amplitudes across running and stationary trials, for example, would likely be biased (we haven’t measured this).</p>
+<p><strong>Session-wide analyses: a lot.</strong> Encoding models are the clearest case. We deconvolved each dF/F with OASIS <span class="citation" data-cites="friedrich2017"><a href="#ref-friedrich2017" role="doc-biblioref">[12]</a></span> and fit the same GLM (image, task-event, lick, and running predictors) to the resulting events. We pooled 1,945 cells from four sessions of three mice (<a href="#figure-11">Figure 11</a>). With the tri-exponential baseline, the running predictor contributed more in 74% of cells, and its median contribution doubled (0.003 → 0.006); it was higher in most cells in every session. The overall fit improved in 57% of cells (median 0.021 → 0.025). By session, it rose by about a third in three sessions and dropped in one, where the mouse ran almost all the time and activity barely tracked running speed. My reading: the tri-exponential baseline keeps slow activity, and the model can explain it only when one of its predictors follows it. Either way, the results change a lot. Deconvolved events inherit the baseline, so it matters even if you never look at dF/F directly.</p>
+<p>Simpler session-wide measures move the same way. Decoding the epoch (gray / images / movie) from single-cell dF/F improved in all four sessions we tested, from 0.34–0.38 to 0.42–0.43 median balanced accuracy (chance 0.33; <a href="#figure-10">Figure 10</a>B). Part of this could be leftover slow drift, since the gray and movie epochs always come at the end of the session. The correlation with running speed went up for the brightest ROIs in the highest-running session of each mouse; across all 23 imaging sessions and all ROIs the change was small (session median 0.105 → 0.113, higher in 13 of 23), consistent with many sessions having little running and many inhibitory neurons not following it.</p>
+<div id="figure-10" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig10_event_vs_session.png" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 10.</strong> Event-locked versus session-wide measures, one session per mouse (lines). <em>(A)</em> In drifting-grating sessions (1,720 cells), the fraction of responsive cells and the median OSI and DSI barely change. <em>(B)</em> Decoding the epoch from single-cell dF/F improves with the tri-exponential baseline (1,816 cells; dots are per-mouse medians, shading shows all cells).</figcaption>
+</figure>
+</div>
+<div id="figure-11" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig11_glm.png" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 11.</strong> A GLM fit to OASIS events from each baseline (1,945 cells, four sessions from three mice). <em>(A)</em> Cross-validated variance explained per cell, log axes; cells at or below 0.001, including negative values, sit at the axis edge. <em>(B)</em> Running coding score: variance explained by the full model minus a model without the running predictor. <em>(C)</em> Percentage of cells with higher values with the tri-exponential baseline, per session, ordered by how much the mouse ran.</figcaption>
+</figure>
+</div>
+</section>
+<section id="s8" class="level2">
+<h2 class="anchored" data-anchor-id="s8">8. Visual QC</h2>
+<p>In my opinion, visual QC is the most important groundwork for developing a protocol like this. Our QC app shows the trace, the candidate baselines, the resulting dF/F, and the ROI image side by side, and lets a labeler mark each fit and flag specific failure types (<a href="#figure-12">Figure 12</a>). A second app does the same for production output.</p>
+<div id="figure-12">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><a href="figures/fig12_qc_app.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure 12. The development QC app, with all 8 development pairs. Top: F with the old rolling-window baseline (blue) and the selected tri-exponential fit (orange), and the two dF/F traces. Bottom left: median negative residual for each candidate baseline, with the 0.674σ target (dashed) and the ratio to it; the winner is starred. Bottom right: verdict, override, and failure flags. Right: the ROI image and where this ROI falls on six QC metrics. Click to enlarge."><img src="figures/fig12_qc_app.png" class="img-fluid figure-img" alt="Figure 12. The development QC app, with all 8 development pairs. Top: F with the old rolling-window baseline (blue) and the selected tri-exponential fit (orange), and the two dF/F traces. Bottom left: median negative residual for each candidate baseline, with the 0.674σ target (dashed) and the ratio to it; the winner is starred. Bottom right: verdict, override, and failure flags. Right: the ROI image and where this ROI falls on six QC metrics. Click to enlarge."></a></p>
+<figcaption><strong>Figure 12.</strong> The development QC app, with all 8 development pairs. Top: F with the old rolling-window baseline (blue) and the selected tri-exponential fit (orange), and the two dF/F traces. Bottom left: median negative residual for each candidate baseline, with the 0.674σ target (dashed) and the ratio to it; the winner is starred. Bottom right: verdict, override, and failure flags. Right: the ROI image and where this ROI falls on six QC metrics. Click to enlarge.</figcaption>
+</figure>
+</div>
+</div>
+<p>It was most useful for finding failures. Blown-up baselines showed up in 0.2–2% of fits per cutoff pair; summary metrics average them away, but they are obvious by eye. Each failure type I flagged became a fix: a tighter bound, a dropped cutoff pair, or an automatic filter. On 97 problem ROIs from an earlier round of labeling, the final bounds brought the number labeled bad or questionable from 47 to 4.</p>
+<p>It is less suited for judging small offsets. Most ROIs took about a second, so a “good” label means nothing looked wrong at full-session zoom; an offset of a fraction of σ would not be visible. I overrode the automatic choice on 81 ROIs (1.3%); in 39 of them, a 30-minute rolling window looked better than any tri-exponential fit.</p>
+</section>
+<section id="s9" class="level2">
+<h2 class="anchored" data-anchor-id="s9">9. Miscellaneous notes</h2>
+<ul>
+<li>The model allows roughly one smooth turn in the drift. Faster or oscillating drift, and abrupt changes (refocusing, a gain change between segments), are outside it by design. Segmented recordings need care: bleaching partly recovers during breaks, so some ROIs decay again at every segment start. Shared slow terms with a per-segment fast term would be the natural extension.</li>
+<li>Keeping sustained activity also keeps anything else that is slow and correlated with behavior, such as running-related z-motion.</li>
+<li>Each ROI is fit with 5 cutoff pairs and up to 3 passes, so it is slower than a rolling percentile.</li>
+<li>A synthetic benchmark (real noise, known bleaching and drift, injected plateaus) would test the selection rule directly. It’s the next step.</li>
+</ul>
+<p>This work started from a bigger question. In the <a href="https://www.allenneuraldynamics.org/projects/cell-types-learning">Cell Types and Learning project</a>, we want to understand the functions of different inhibitory cell types. Without a correct baseline, we can lose much of the functional information these cells carry. Analyses of functional interactions between neurons and of population activity patterns are likely affected as well.</p>
+<hr>
+</section>
+<section id="summary" class="level2">
+<h2 class="anchored" data-anchor-id="summary">Summary</h2>
+<p>Many inhibitory neurons spend long stretches above baseline. Rolling-window dF/F removes that activity, and a fixed baseline can’t follow bleaching and drift. We fit a smooth model of bleaching and drift to the lower envelope of each trace, ignoring frames well above it, and choose how strictly to ignore them per ROI by checking that the frames below the baseline look like noise. Event-locked analyses barely change. Session-wide analyses can change a lot: in an encoding model, the running predictor explained more in most cells, and the overall fit moved by up to a third in either direction, depending on the session.</p>
+<hr>
+</section>
+<section id="resources" class="level2">
+<h2 class="anchored" data-anchor-id="resources">Resources</h2>
+<ul>
+<li>Tri-exponential dF/F with cutoff selection: <a href="https://github.com/AllenNeuralDynamics/aind-ophys-dff-library"><code>aind-ophys-dff-library</code></a> (<code>triexp_dff.py</code>), built on the robust fitting module in <a href="https://github.com/AllenNeuralDynamics/aind-ophys-utils"><code>aind-ophys-utils</code></a> (<code>baseline_fitting.py</code>).</li>
+<li>Visual-QC app: <a href="https://github.com/jkim0731/dff_baseline_search_qc_app"><code>dff_baseline_search_qc_app</code></a></li>
+</ul>
+<hr>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body" data-entry-spacing="0" role="list">
+<div id="ref-gentet2010" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">L. J. Gentet, M. Avermann, F. Matyas, J. F. Staiger, and C. C. H. Petersen, <span>“Membrane potential dynamics of <span>GABAergic</span> neurons in the barrel cortex of behaving mice,”</span> <em>Neuron</em>, vol. 65, no. 3, pp. 422–435, 2010, doi: <a href="https://doi.org/10.1016/j.neuron.2010.01.006">10.1016/j.neuron.2010.01.006</a>.</div>
+</div>
+<div id="ref-pakan2016" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">J. M. P. Pakan <em>et al.</em>, <span>“Behavioral-state modulation of inhibition is context-dependent and cell type specific in mouse visual cortex,”</span> <em>eLife</em>, vol. 5, p. e14985, 2016, doi: <a href="https://doi.org/10.7554/eLife.14985">10.7554/eLife.14985</a>.</div>
+</div>
+<div id="ref-dipoppa2018" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[3] </div><div class="csl-right-inline">M. Dipoppa, A. Ranson, M. Krumin, M. Pachitariu, M. Carandini, and K. D. Harris, <span>“Vision and locomotion shape the interactions between neuron types in mouse visual cortex,”</span> <em>Neuron</em>, vol. 98, no. 3, pp. 602–615.e8, 2018, doi: <a href="https://doi.org/10.1016/j.neuron.2018.03.037">10.1016/j.neuron.2018.03.037</a>.</div>
+</div>
+<div id="ref-zhang2023" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[4] </div><div class="csl-right-inline"><span class="nocase">Y. Zhang, M. Rózsa, Y. Liang, <em>et al.</em></span>, <span>“Fast and sensitive <span>GCaMP</span> calcium indicators for imaging neural populations,”</span> <em>Nature</em>, vol. 615, pp. 884–891, 2023, doi: <a href="https://doi.org/10.1038/s41586-023-05828-9">10.1038/s41586-023-05828-9</a>.</div>
+</div>
+<div id="ref-devries2020" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[5] </div><div class="csl-right-inline"><span class="nocase">S. E. J. de Vries, J. A. Lecoq, M. A. Buice, <em>et al.</em></span>, <span>“A large-scale standardized physiological survey reveals functional organization of the mouse visual cortex,”</span> <em>Nature Neuroscience</em>, vol. 23, no. 1, pp. 138–151, 2020, doi: <a href="https://doi.org/10.1038/s41593-019-0550-9">10.1038/s41593-019-0550-9</a>.</div>
+</div>
+<div id="ref-rupprecht2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[6] </div><div class="csl-right-inline">P. Rupprecht, <span>“How to compute <span><span class="math inline">\(\Delta\)</span>F/F</span> from calcium imaging data.”</span> Scientifica Learning Zone, Mar. 2025. Available: <a href="https://www.scientifica.uk.com/learning-zone/how-to-compute-%CE%B4f-f-from-calcium-imaging-data">https://www.scientifica.uk.com/learning-zone/how-to-compute-%CE%B4f-f-from-calcium-imaging-data</a></div>
+</div>
+<div id="ref-vanwalleghem2021" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[7] </div><div class="csl-right-inline">G. Vanwalleghem, L. Constantin, and E. K. Scott, <span>“Calcium imaging and the curse of negativity,”</span> <em>Frontiers in Neural Circuits</em>, vol. 14, p. 607391, 2021, doi: <a href="https://doi.org/10.3389/fncir.2020.607391">10.3389/fncir.2020.607391</a>.</div>
+</div>
+<div id="ref-simpson2024" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[8] </div><div class="csl-right-inline"><span class="nocase">E. H. Simpson, T. Akam, T. Patriarchi, <em>et al.</em></span>, <span>“Lights, fiber, action! <span>A</span> primer on in vivo fiber photometry,”</span> <em>Neuron</em>, vol. 112, no. 5, pp. 718–739, 2024, doi: <a href="https://doi.org/10.1016/j.neuron.2023.11.016">10.1016/j.neuron.2023.11.016</a>.</div>
+</div>
+<div id="ref-griffiths2020" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[9] </div><div class="csl-right-inline"><span class="nocase">V. A. Griffiths, A. M. Valera, J. Y. Lau, <em>et al.</em></span>, <span>“Real-time <span>3D</span> movement correction for two-photon imaging in behaving animals,”</span> <em>Nature Methods</em>, vol. 17, no. 7, pp. 741–748, 2020, doi: <a href="https://doi.org/10.1038/s41592-020-0851-7">10.1038/s41592-020-0851-7</a>.</div>
+</div>
+<div id="ref-mazet2005" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[10] </div><div class="csl-right-inline">V. Mazet, C. Carteret, D. Brie, J. Idier, and B. Humbert, <span>“Background removal from spectra by designing and minimising a non-quadratic cost function,”</span> <em>Chemometrics and Intelligent Laboratory Systems</em>, vol. 76, no. 2, pp. 121–133, 2005, doi: <a href="https://doi.org/10.1016/j.chemolab.2004.10.003">10.1016/j.chemolab.2004.10.003</a>.</div>
+</div>
+<div id="ref-romano2017" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[11] </div><div class="csl-right-inline">S. A. Romano <em>et al.</em>, <span>“An integrated calcium imaging processing toolbox for the analysis of neuronal population dynamics,”</span> <em>PLoS Computational Biology</em>, vol. 13, no. 6, p. e1005526, 2017, doi: <a href="https://doi.org/10.1371/journal.pcbi.1005526">10.1371/journal.pcbi.1005526</a>.</div>
+</div>
+<div id="ref-friedrich2017" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[12] </div><div class="csl-right-inline">J. Friedrich, P. Zhou, and L. Paninski, <span>“Fast online deconvolution of calcium imaging data,”</span> <em>PLoS Computational Biology</em>, vol. 13, no. 3, p. e1005423, 2017, doi: <a href="https://doi.org/10.1371/journal.pcbi.1005423">10.1371/journal.pcbi.1005423</a>.</div>
+</div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/jkim0731\.github\.io\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<input type="hidden" id="giscus-base-theme" value="light">
+<input type="hidden" id="giscus-alt-theme" value="light">
+<script>
+  function loadGiscus() {
+    // Function to get the theme based on body class
+    const getTheme = () => {
+      let baseTheme = document.getElementById('giscus-base-theme').value;
+      let altTheme = document.getElementById('giscus-alt-theme').value;
+      return document.body.classList.contains('quarto-dark') ? altTheme : baseTheme;
+    };
+    const script = document.createElement("script");
+    script.src = "https://giscus.app/client.js";
+    script.async = true;
+    script.dataset.repo = "jkim0731/jkim0731.github.io";
+    script.dataset.repoId = "R_kgDOTpjvRQ";
+    script.dataset.category = "Announcements";
+    script.dataset.categoryId = "DIC_kwDOTpjvRc4DCfjq";
+    script.dataset.mapping = "pathname";
+    script.dataset.reactionsEnabled = "1";
+    script.dataset.emitMetadata = "0";
+    script.dataset.inputPosition = "bottom";
+    script.dataset.theme = getTheme();
+    script.dataset.lang = "en";
+    script.crossOrigin = "anonymous";
+    // Append the script to the desired div instead of at the end of the body
+    document.getElementById("quarto-content").appendChild(script);
+  }
+  loadGiscus();
+</script>
+</div> <!-- /content -->
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>
