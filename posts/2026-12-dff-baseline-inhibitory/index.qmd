@@ -1,7 +1,10 @@
 ---
 title: "A dF/F baseline that ignores sustained activity in inhibitory neurons"
 description: "A robust tri-exponential baseline with asymmetric, noise-scaled weights, and noise-calibrated selection of the weighting cutoffs, for neurons that rarely sit at baseline."
-author: "Jinho Kim"
+author:
+  - name: Jinho Kim
+    affiliations:
+      - name: Allen Institute, Neural Dynamics
 date: 2026-12-20
 categories: [two-photon imaging, dF/F, signal processing, methods]
 bibliography: references.bib
@@ -10,14 +13,14 @@ link-citations: true
 toc-location: right
 ---
 
-**Contributors**
+**Contributors** (Allen Institute, Neural Dynamics, unless noted)
 
 - **Johannes Friedrich** — Tri-exponential baseline model with the asymmetric Tukey's biweight fit.
 - **Vergil Haynes** — Early exploration.
 - **Jérôme Lecoq** — Discussion and feedback.
 - **Sean McCulloch** — Code refactoring.
 - **Kaspar Podgorski** — Discussion and feedback.
-- **Peter Rupprecht** — Hippocampal interneuron dataset; discussion and feedback.
+- **Peter Rupprecht** (Brain Research Institute, University of Zurich) — Hippocampal interneuron dataset; discussion and feedback.
 
 Many inhibitory neurons rarely sit at baseline. In our pan-inhibitory recordings in mouse VISp, the fluorescence of many cells rises and stays up for tens of seconds to minutes. In some cells this tracks running, in others the stimulus context, and in others neither. Standard dF/F calculation, a rolling-window percentile, follows these elevations and removes much of them.
 
