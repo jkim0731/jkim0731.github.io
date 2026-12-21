@@ -1,0 +1,188 @@
+---
+title: "A dF/F baseline that ignores sustained activity in inhibitory neurons"
+description: "A robust tri-exponential baseline with asymmetric, noise-scaled weights, and noise-calibrated selection of the weighting cutoffs, for neurons that rarely sit at baseline."
+author: "Jinho Kim"
+date: 2026-12-20
+categories: [two-photon imaging, dF/F, signal processing, methods]
+bibliography: references.bib
+csl: ieee.csl
+link-citations: true
+toc-location: right
+---
+
+**Contributors**
+
+- **Johannes Friedrich** — Tri-exponential baseline model with the asymmetric Tukey's biweight fit.
+- **Vergil Haynes** — Early exploration.
+- **Jérôme Lecoq** — Discussion and feedback.
+- **Sean McCulloch** — Code refactoring.
+- **Kaspar Podgorski** — Discussion and feedback.
+- **Peter Rupprecht** — Hippocampal interneuron dataset; discussion and feedback.
+
+Many inhibitory neurons rarely sit at baseline. In our pan-inhibitory recordings in mouse VISp, the fluorescence of many cells rises and stays up for tens of seconds to minutes. In some cells this tracks running, in others the stimulus context, and in others neither. Standard dF/F calculation, a rolling-window percentile, follows these elevations and removes much of them.
+
+To fix this, we built a new baseline. It models bleaching and drift as a smooth curve and fits it to the bottom of each trace, so sustained activity stays in the dF/F. I'll also cover where this matters downstream (and where it doesn't), and the visual QC that shaped it.
+
+---
+
+## 1. The problem {#s1}
+
+[Figure 1](#figure-1) shows the problem. Among inhibitory VISp neurons (*Slc32a1-Cre;TIT2L-GCaMP8s*), some cells ramp up during running bouts, others change their level between epochs, and about a third show little or negative correlation with running. Each session ends with a 5-minute gray screen followed by a 5-minute movie, and you can see these effects in the raw heatmap.
+
+![**Figure 1.** One session of inhibitory VISp neurons (*Slc32a1-Cre;TIT2L-GCaMP8s*; 291 ROIs). *(A)* Raw fluorescence (z-scored), rolling-window dF/F (our previous pipeline, about a 3-minute window), and tri-exponential dF/F, with cells sorted by the correlation of raw F with running speed. Strips at right show each cell's correlation with running. Black arrows mark sustained running around 27 min: the elevated band in raw F is mostly removed by the rolling window and kept by the tri-exponential baseline. *(B)* The top cell in A (arrowheads). The rolling-window baseline (orange) rides up with the sustained activity, and its dF/F follows running less (r = 0.24) than the tri-exponential dF/F (blue, r = 0.42). *(C)* The shaded stretch in B. When the mouse stops, F briefly dips below the tri-exponential baseline; we can't tell whether that is real suppression or a baseline set slightly high. Correlations exclude the first 5 minutes.](figures/fig01_sustained_activity.png){#figure-1}
+
+**Why inhibitory neurons?** Many cortical inhibitory neurons, fast-spiking cells especially, fire at much higher rates than pyramidal neurons in awake mice [@gentet2010]. Many also change their activity with locomotion, arousal, and visual context over seconds to minutes, with a sign and size that depend on cell type and context [@pakan2016; @dipoppa2018]. Even the latest calcium indicators, such as jGCaMP8s [@zhang2023], decay over hundreds of milliseconds, and an indicator fast enough to resolve each spike would need a higher frame rate, at the cost of fewer neurons per session or lower SNR. At interneuron firing rates, transients therefore sum into plateaus, and the fluorescence of these cells spends long stretches above its floor.
+
+**Why the usual baselines fall short.** Common dF/F baselines (a sliding-window percentile, median, or maximin filter) assume a cell sits near baseline for much of each window. That mostly holds for sparsely firing pyramidal neurons. Large pipelines apply the same filter to every cell type: the Allen Brain Observatory, for example, uses one 180-s median filter for all Cre lines, including *Sst* and *Vip* [@devries2020]. A short window can erase real slow signals in interneurons [@rupprecht2025], and processing pipelines in general are built around sparse, positive transients [@vanwalleghem2021]. Some studies of interneuron state modulation used a single fixed baseline per neuron instead [@pakan2016; @dipoppa2018]. That keeps the sustained activity, but over a 60–70-minute session it can't follow bleaching or drift.
+
+We wanted both: follow bleaching and drift, and ignore sustained activity. **Importantly, we are not trying to recover a firing-rate baseline**; calcium imaging can't tell you that. We want the lower envelope of the trace, assuming its main drivers are fast initial bleaching and slow drift. The baseline should not care what causes the sustained activity.
+
+## 2. A model for bleaching and drift {#s2}
+
+The baseline is a constant plus three exponential terms: fast bleaching, slow bleaching, and a slow "brightening" term that lets the baseline rise ([Figure 2](#figure-2)):
+
+$$
+F_0(t) = b_\infty + b_\text{slow}\,e^{-t/\tau_\text{slow}} + b_\text{fast}\,e^{-t/\tau_\text{fast}} - b_\text{bright}\,e^{-t/\tau_\text{bright}}
+$$
+
+Bi-exponential bleaching fits are common in fiber photometry [@simpson2024]. This tri-exponential version comes from fiber-photometry processing at AIND ([`aind-fip-dff`](https://github.com/AllenNeuralDynamics/aind-fip-dff)).
+
+The same parts map well onto two-photon recordings. Fluorescence falls fastest in the first minutes of continuous imaging (bleaching plus start-up transients), then more slowly over the hour. On top of that, slow drift can go either way. Much of the cell-to-cell difference in drift comes from the focal plane moving along z [@griffiths2020]. In our sessions with at least 5 µm of measured z-drift, the drift predicted from each ROI's z-stack profile matched which ROIs got brighter or dimmer (median within-plane Spearman r = 0.82, 30 sessions). The same z-drift affects each ROI differently, depending on the cell's shape, where it sits relative to the focal plane, and which way the plane drifts.
+
+![**Figure 2.** Tri-exponential fit for one ROI. *(A)* Fluorescence (gray), the fitted baseline (blue), and its constant term (dashed). *(B)* The other three terms. Here the brightening term lets the baseline turn upward after the initial bleaching.](figures/fig02_triexp_components.png){#figure-2}
+
+One caveat: if a neuron starts with high activity, its fluorescence coming down to baseline is impossible to tell apart from bleaching. We recommend 1–2 minutes of imaging before the session starts.
+
+## 3. Finding the lower envelope {#s3}
+
+We want frames well above the baseline to be ignored, and frames near or below it to count. First, we estimate each ROI's noise level (σ) from the fast jitter of the trace. Then, starting from an ordinary least-squares fit, we fit the model with a robust loss built on an **asymmetric** Tukey biweight ([Figure 3](#figure-3)). Each frame's weight depends on its distance from the current baseline, in units of σ, and drops to zero at a cutoff. The cutoff is tight above the baseline (c~+~ = 2–3σ) and looser below it (c~−~ = 3–5σ). So sustained activity a few σ above the baseline stops pulling the fit up, while noise dips below it still count.
+
+```{=html}
+<div id="figure-3" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="figures/fig03a_tukey_weights.png" class="img-fluid figure-img" style="width:60%"></p>
+<p><img src="figures/fig03b_fit_progression.gif" class="img-fluid figure-img"></p>
+<figcaption><strong>Figure 3.</strong> <em>(A)</em> Weight of each frame by its residual to the current baseline, in units of σ, for the five cutoff pairs. The weight drops to zero at c<sub>+</sub> above the baseline and at c<sub>−</sub> below it. The textbook symmetric Tukey (cutoff 4.685) is shown for reference. <em>(B)</em> Fitting one ROI, starting from the least-squares fit (dashed). Each frame of the animation is one optimizer step; dots are frames shaded by their weight, and the dotted line marks the +2σ cutoff. The fit first overshoots, then settles under the activity.</figcaption>
+</figure>
+</div>
+```
+
+Asymmetric fitting like this is common wherever a smooth background sits under one-sided signals, such as continuum fitting of astronomical spectra and baseline correction in spectroscopy [@mazet2005]. Here we pair it with a physical model of bleaching and drift, cutoffs scaled by each ROI's own noise, and a per-ROI choice of cutoffs (next section).
+
+::: {.callout-note collapse="true" title="Details: noise estimate and optimization"}
+- σ is the robust spread (MAD) of the trace after subtracting a ~3-second running median. It is estimated once and held fixed. Textbook robust regression re-estimates the scale from the residuals as it goes, but with sustained activity most of the residual spread is signal. Fixing σ keeps the cutoffs in units of noise.
+- With σ fixed, the robust loss is minimized directly (L-BFGS-B). The outer loop runs at most 5 rounds. In the example in [Figure 3](#figure-3)B it took 2, and nearly all of the change happened in the first; the animation shows the optimizer steps within those rounds.
+:::
+
+## 4. Letting the noise pick the cutoffs {#s4}
+
+The cutoffs matter, and no single pair worked for all ROIs ([Figure 4](#figure-4)A). So we fit five pairs and pick one per ROI.
+
+The rule rests on one assumption: **if the baseline is right, the frames below it are just noise.** For Gaussian noise, their median distance below the baseline should be 0.674σ. A larger value means activity is leaking below a baseline that sits too high; a smaller value means the baseline sits too low. For each ROI, we keep the pair closest to 0.674σ ([Figure 4](#figure-4)B–C). Using negative values to estimate calcium-imaging noise has precedent [@romano2017].
+
+![**Figure 4.** Picking the cutoff pair from the noise. *(A)* One ROI and the baselines from the five pairs, which differ by up to 7.7σ. *(B)* How far the frames below the baseline fall, for the winner and for (3,4). Below the winner they follow the half-normal expected from noise alone (median 0.67σ); below (3,4), activity leaks in (median 1.69σ). *(C)* Median negative residual divided by 0.674σ; (2,5) is closest to 1 and wins.](figures/fig04_cutoff_selection.png){#figure-4}
+
+::: {.callout-note collapse="true" title="Details: which pairs win, why the rule works, and its limits"}
+Across 6,333 ROIs, (2,3) won 37% of the time, (2,5) 28%, (2,4) 18%, (3,5) 15%, and (3,4) 2% ([Figure 5](#figure-5)). The winners follow trace properties ([Figure 6](#figure-6)). The strongly asymmetric (2,5) tends to win for ROIs with more sustained activity and lower skewness, where ignoring the high side matters most; this held in all four mice. The (3,x) pairs won more often for lower-SNR ROIs, though clearly in only two of the four mice.
+
+![**Figure 5.** How often each cutoff pair wins. Bars show the share across 6,333 screened ROIs (16 sessions, 4 mice); open circles show each mouse.](figures/fig05_winner_distribution.png){#figure-5 width=85%}
+
+![**Figure 6.** Trace properties of the ROIs each pair wins. Sustained activity and bleaching compare two rolling-window baselines and are independent of the tri-exponential fit: the previous pipeline's rolling baseline (about 3 minutes) minus a 30-minute rolling baseline, divided by its standard deviation, averaged after the first 10 minutes (sustained activity) or over the first 5 minutes (bleaching). Dots are medians, bars are interquartile ranges.](figures/fig06_winner_traits.png){#figure-6}
+
+- On pure noise, every pair puts the baseline a little below the center of the noise, because the tight upper cutoff down-weights the upper half of the noise: by about 0.1σ for (3,4) and about 0.35σ for (2,5). With activity, the pairs pull apart, by several σ in some ROIs ([Figure 4](#figure-4)A). The rule picks the pair whose downward bias best cancels the upward pull of the activity. This also explains the (3,x) pairs at low SNR: with little activity to cancel, the smallest bias fits best.
+- We started with 8 pairs and kept 5: (2,3), (2,4), (2,5), (3,4), and (3,5). When a symmetric pair won, an asymmetric runner-up looked just as good by eye, and (4,5) only won on ROIs that were bad anyway.
+- The rule separates fits that are several σ apart, but not offsets much smaller than σ. Shot noise grows with brightness, so one σ per ROI overstates the noise in quiet stretches of cells that are elevated much of the session; that nudges their baseline up by a fraction of σ (sustained dF/F comes out slightly low). Correlated noise does the opposite. And a cell that is elevated for nearly the whole session leaves no clean baseline to find.
+:::
+
+## 5. Keeping the fit stable {#s5}
+
+With seven parameters, the fit can occasionally go wrong. Early on, up to ~2% of fits per cutoff pair were degenerate: for example, a baseline below zero for the whole session, or a sharp dip in the first minutes that the data don't support ([Figure 7](#figure-7)). Limits on each parameter, scaled to each trace's range and the session length, fixed most of them. The rare remaining cases are refit with relaxed settings. In the full run, 17 of 35,379 ROIs (0.05%) still had no valid fit, most of them from one mouse.
+
+![**Figure 7.** Two degenerate fits from early runs (dashed) and the same ROIs refit with the final parameter limits (blue), both with the (2,3) pair. *(A)* The baseline sat below zero all session. *(B)* A large fast-bleaching term cancelled by a large, short brightening term made the baseline dip in the first minute, with no data to support it.](figures/fig07_degenerate_fit.png){#figure-7}
+
+::: {.callout-note collapse="true" title="Details: parameter bounds, filters, and rescue passes"}
+**Bounds.** Two mattered most: capping the brightening amplitude at the trace's robust peak-to-peak range, and keeping its time constant at least a quarter of the session. Capping the fast-bleaching amplitude at the peak-to-peak range of the first 5 minutes, and keeping its time constant above 30 s, stopped the fast-bleaching/brightening tug-of-war.
+
+::: {#table-1}
+| | b~∞~ | b~slow~ | b~fast~ | b~bright~ | τ~slow~ | τ~fast~ | τ~bright~ |
+|---|---|---|---|---|---|---|---|
+| **Initial** | mean of last 1,000 frames (~90 s) | 0 | 0 | 0 | T/2 | 60 s | T/2 |
+| **Bounds** | (P~1~(F), –) | (0, 2·ptp(F)) | (0, ptp(F[:300 s])) | (0, ptp(F)) | (max(600 s, T/4), 5T) | (30 s, 300 s) | (max(600 s, T/4), 5T) |
+
+**Table 1.** Initial values and bounds. F: neuropil-corrected fluorescence; T: session length; P~1~: 1st percentile; ptp: robust peak-to-peak (99th − 1st percentile).
+:::
+
+**Filters.** Before a winner is chosen, fits are dropped if the baseline goes below 1, dips below the data at the start of the session, or has 10 or fewer frames below it.
+
+**Rescue passes.** If no pair survives, or the winner sits under almost all of the data, the ROI is refit with a relaxed σ, then with the brightening amplitude capped from the previous fit ([Figure 8](#figure-8)).
+
+![**Figure 8.** Fitting workflow for one ROI. At each *select* step, the filters above are applied, and the remaining pair whose median negative residual is closest to 0.674σ wins. A Pass 1 winner with fewer than 5% of frames below it also goes to Pass 2.](figures/fig08_workflow.png){#figure-8 width=75%}
+:::
+
+## 6. Testing on different datasets {#s6}
+
+I tuned the protocol and screened it by eye on 7,061 VISp ROIs from 16 sessions in 4 *Slc32a1-Cre;TIT2L-GCaMP8s* mice, across passive gratings, active gratings, and active natural-image sessions with or without rewards. After excluding 725 ROIs flagged for ROI quality (not fit quality) and a few fit errors, 6,333 remained.
+
+We also looked at data it wasn't tuned on ([Figure 9](#figure-9)):
+
+- **Pan-neuronal soma-targeting GCaMP8s** (*SNAP25-Cre;TIT2L-RiboL1-GCaMP8s*, on doxycycline until weaning, which keeps tTA2-driven expression off during development). Most of these cells are excitatory, so this is the first check on whether the method carries over beyond inhibitory neurons.
+- **Hippocampal interneurons** (7.5 Hz, 4 planes; 1,838 ROIs, 14 sessions, 4 mice), shared by Peter Rupprecht: a different lab, rig, and frame rate. These were recorded in ~145-s segments separated by short breaks, and behavior in the data we received is paw movement rather than running speed. One tri-exponential fit across all segments worked. It kept more of the correlation with paw movement than a 60-s rolling percentile (median r = 0.24 vs 0.20; raw F 0.27, but raw F keeps the bleaching). The breaks are still visible in the trace, and in one session a step at a break looks like a focus change, which a smooth model can't capture.
+
+![**Figure 9.** One example ROI from each dataset, with the rolling-window baseline (orange) and the tri-exponential baseline (blue). *(A)* Inhibitory VISp neuron, with running speed. Correlation with running: 0.40 for rolling-window dF/F, 0.49 for tri-exponential dF/F. *(B)* Pan-neuronal VISp neuron. Where activity is sparse, the two baselines agree. Behavior was not available for this session. *(C)* Hippocampal interneuron, with paw movement; dotted lines mark breaks between recording segments. Correlation with paw movement: 0.49 vs 0.59. The rolling window is our previous pipeline's (about 3 minutes) in A and B, and a 60-s, 8th-percentile filter in C. Examples were picked from the 10% of ROIs most correlated with behavior (A, C) or with the largest difference between baselines (B), near the middle of that group.](figures/fig09_datasets.png){#figure-9}
+
+These checks are visual, on example traces, apart from the paw-movement correlation. A synthetic benchmark with known baselines is the next step ([Section 9](#s9)).
+
+## 7. Does it matter downstream? {#s7}
+
+It depends on the analysis.
+
+**Event-locked, trial-averaged responses: barely.** The proportion of visually responsive cells and OSI/DSI were similar with both baselines ([Figure 10](#figure-10)A). These measures subtract a pre-stimulus baseline and are insensitive to a constant scale factor. They aren't immune, though. F~0~ divides as well as subtracts, so a rolling F~0~ that rises during running shrinks responses during running. Pre-stimulus subtraction removes the offset but not that gain, and the gain depends on behavioral state. Comparing response amplitudes across running and stationary trials, for example, would likely be biased (we haven't measured this).
+
+**Session-wide analyses: a lot.** Encoding models are the clearest case. We deconvolved each dF/F with OASIS [@friedrich2017] and fit the same GLM (image, task-event, lick, and running predictors) to the resulting events. We pooled 1,945 cells from four sessions of three mice ([Figure 11](#figure-11)). With the tri-exponential baseline, the running predictor contributed more in 74% of cells, and its median contribution doubled (0.003 → 0.006); it was higher in most cells in every session. The overall fit improved in 57% of cells (median 0.021 → 0.025). By session, it rose by about a third in three sessions and dropped in one, where the mouse ran almost all the time and activity barely tracked running speed. My reading: the tri-exponential baseline keeps slow activity, and the model can explain it only when one of its predictors follows it. Either way, the results change a lot. Deconvolved events inherit the baseline, so it matters even if you never look at dF/F directly.
+
+Simpler session-wide measures move the same way. Decoding the epoch (gray / images / movie) from single-cell dF/F improved in all four sessions we tested, from 0.34–0.38 to 0.42–0.43 median balanced accuracy (chance 0.33; [Figure 10](#figure-10)B). Part of this could be leftover slow drift, since the gray and movie epochs always come at the end of the session. The correlation with running speed went up for the brightest ROIs in the highest-running session of each mouse; across all 23 imaging sessions and all ROIs the change was small (session median 0.105 → 0.113, higher in 13 of 23), consistent with many sessions having little running and many inhibitory neurons not following it.
+
+![**Figure 10.** Event-locked versus session-wide measures, one session per mouse (lines). *(A)* In drifting-grating sessions (1,720 cells), the fraction of responsive cells and the median OSI and DSI barely change. *(B)* Decoding the epoch from single-cell dF/F improves with the tri-exponential baseline (1,816 cells; dots are per-mouse medians, shading shows all cells).](figures/fig10_event_vs_session.png){#figure-10}
+
+![**Figure 11.** A GLM fit to OASIS events from each baseline (1,945 cells, four sessions from three mice). *(A)* Cross-validated variance explained per cell, log axes; cells at or below 0.001, including negative values, sit at the axis edge. *(B)* Running coding score: variance explained by the full model minus a model without the running predictor. *(C)* Percentage of cells with higher values with the tri-exponential baseline, per session, ordered by how much the mouse ran.](figures/fig11_glm.png){#figure-11}
+
+## 8. Visual QC {#s8}
+
+In my opinion, visual QC is the most important groundwork for developing a protocol like this. Our QC app shows the trace, the candidate baselines, the resulting dF/F, and the ROI image side by side, and lets a labeler mark each fit and flag specific failure types ([Figure 12](#figure-12)). A second app does the same for production output.
+
+::: {#figure-12}
+![**Figure 12.** The development QC app, with all 8 development pairs. Top: F with the old rolling-window baseline (blue) and the selected tri-exponential fit (orange), and the two dF/F traces. Bottom left: median negative residual for each candidate baseline, with the 0.674σ target (dashed) and the ratio to it; the winner is starred. Bottom right: verdict, override, and failure flags. Right: the ROI image and where this ROI falls on six QC metrics. Click to enlarge.](figures/fig12_qc_app.png){.lightbox}
+:::
+
+It was most useful for finding failures. Blown-up baselines showed up in 0.2–2% of fits per cutoff pair; summary metrics average them away, but they are obvious by eye. Each failure type I flagged became a fix: a tighter bound, a dropped cutoff pair, or an automatic filter. On 97 problem ROIs from an earlier round of labeling, the final bounds brought the number labeled bad or questionable from 47 to 4.
+
+It is less suited for judging small offsets. Most ROIs took about a second, so a "good" label means nothing looked wrong at full-session zoom; an offset of a fraction of σ would not be visible. I overrode the automatic choice on 81 ROIs (1.3%); in 39 of them, a 30-minute rolling window looked better than any tri-exponential fit.
+
+## 9. Miscellaneous notes {#s9}
+
+- The model allows roughly one smooth turn in the drift. Faster or oscillating drift, and abrupt changes (refocusing, a gain change between segments), are outside it by design. Segmented recordings need care: bleaching partly recovers during breaks, so some ROIs decay again at every segment start. Shared slow terms with a per-segment fast term would be the natural extension.
+- Keeping sustained activity also keeps anything else that is slow and correlated with behavior, such as running-related z-motion.
+- Each ROI is fit with 5 cutoff pairs and up to 3 passes, so it is slower than a rolling percentile.
+- A synthetic benchmark (real noise, known bleaching and drift, injected plateaus) would test the selection rule directly. It's the next step.
+
+This work started from a bigger question. In the [Cell Types and Learning project](https://www.allenneuraldynamics.org/projects/cell-types-learning), we want to understand the functions of different inhibitory cell types. Without a correct baseline, we can lose much of the functional information these cells carry. Analyses of functional interactions between neurons and of population activity patterns are likely affected as well.
+
+---
+
+## Summary
+
+Many inhibitory neurons spend long stretches above baseline. Rolling-window dF/F removes that activity, and a fixed baseline can't follow bleaching and drift. We fit a smooth model of bleaching and drift to the lower envelope of each trace, ignoring frames well above it, and choose how strictly to ignore them per ROI by checking that the frames below the baseline look like noise. Event-locked analyses barely change. Session-wide analyses can change a lot: in an encoding model, the running predictor explained more in most cells, and the overall fit moved by up to a third in either direction, depending on the session.
+
+---
+
+## Resources
+
+- Tri-exponential dF/F with cutoff selection: [`aind-ophys-dff-library`](https://github.com/AllenNeuralDynamics/aind-ophys-dff-library) (`triexp_dff.py`), built on the robust fitting module in [`aind-ophys-utils`](https://github.com/AllenNeuralDynamics/aind-ophys-utils) (`baseline_fitting.py`).
+- Visual-QC app: [`dff_baseline_search_qc_app`](https://github.com/jkim0731/dff_baseline_search_qc_app)
+
+---
+
+## References
+
+::: {#refs}
+:::
