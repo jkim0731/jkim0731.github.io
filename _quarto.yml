@@ -1,5 +1,8 @@
 project:
   type: website
+  render:
+    - "*.qmd"
+    - "!writing-rule.md"   # agent writing rules: keep in the repo, off the site
 
 website:
   title: "Jinho Kim"
