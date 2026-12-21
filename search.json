@@ -298,7 +298,7 @@
     "href": "posts/2026-12-dff-baseline-inhibitory/index.html",
     "title": "A dF/F baseline that ignores sustained activity in inhibitory neurons",
     "section": "",
-    "text": "Contributors\nMany inhibitory neurons rarely sit at baseline. In our pan-inhibitory recordings in mouse VISp, the fluorescence of many cells rises and stays up for tens of seconds to minutes. In some cells this tracks running, in others the stimulus context, and in others neither. Standard dF/F calculation, a rolling-window percentile, follows these elevations and removes much of them.\nTo fix this, we built a new baseline. It models bleaching and drift as a smooth curve and fits it to the bottom of each trace, so sustained activity stays in the dF/F. I’ll also cover where this matters downstream (and where it doesn’t), and the visual QC that shaped it."
+    "text": "Contributors (Allen Institute, Neural Dynamics, unless noted)\nMany inhibitory neurons rarely sit at baseline. In our pan-inhibitory recordings in mouse VISp, the fluorescence of many cells rises and stays up for tens of seconds to minutes. In some cells this tracks running, in others the stimulus context, and in others neither. Standard dF/F calculation, a rolling-window percentile, follows these elevations and removes much of them.\nTo fix this, we built a new baseline. It models bleaching and drift as a smooth curve and fits it to the bottom of each trace, so sustained activity stays in the dF/F. I’ll also cover where this matters downstream (and where it doesn’t), and the visual QC that shaped it."
   },
   {
     "objectID": "posts/2026-12-dff-baseline-inhibitory/index.html#s1",
