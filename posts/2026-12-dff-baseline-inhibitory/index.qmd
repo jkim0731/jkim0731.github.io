@@ -1,5 +1,5 @@
 ---
-title: "A dF/F baseline that ignores sustained activity in inhibitory neurons"
+title: "Robust dF/F baseline estimation for neurons with sustained activity"
 description: "A robust tri-exponential baseline with asymmetric, noise-scaled weights, and noise-calibrated selection of the weighting cutoffs, for neurons that rarely sit at baseline."
 author:
   - name: Jinho Kim
